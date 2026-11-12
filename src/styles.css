@@ -1,0 +1,30 @@
+:root {
+  --ink: #1e2a2d; --paper: #f4f5f2; --mist: #dde3e0; --wine: #7b2d3a; --moss: #4f6a4a;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink); background: var(--paper);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 34rem; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
+h1, h2 { font-family: 'Iowan Old Style', Georgia, serif; margin: 0; font-weight: 600; }
+h1 { font-size: 2rem; } h2 { font-size: 1.35rem; }
+.stack { display: grid; gap: 1rem; }
+.row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .75rem; }
+header { display: flex; justify-content: space-between; align-items: center; }
+label { display: grid; gap: .3rem; font-size: .9rem; }
+input, select, textarea {
+  font: inherit; padding: .7rem .75rem; border: 1px solid #b9c3be; border-radius: 6px;
+  background: #fff; color: inherit; width: 100%;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--wine); outline-offset: 2px; }
+button {
+  font: inherit; font-weight: 600; padding: .8rem 1rem; border: 0; border-radius: 6px;
+  background: var(--wine); color: #fff; cursor: pointer;
+}
+button:disabled { opacity: .6; }
+button.quiet { background: transparent; color: var(--ink); border: 1px solid #b9c3be; padding: .5rem .8rem; justify-self: start; }
+fieldset { border: 0; padding: 0; margin: 0; }
+legend { font-size: .9rem; margin-bottom: .4rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip { background: var(--mist); color: var(--ink); font-weight: 500; padding: .45rem .8rem; border-radius: 999px; }
+.chip.on { background: var(--moss); color: #fff; }
+.note { color: #50605b; } .error { color: #a3261f; margin: 0; } .ok { color: var(--moss); margin: 0; font-weight: 600; }
