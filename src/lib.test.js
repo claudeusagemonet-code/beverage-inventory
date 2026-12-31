@@ -31,3 +31,11 @@ test('search ignores accents, hides finished bottles, filters price', () => {
   assert.equal(find({}, [{ ...b, quantity: 0 }]), 0)
   assert.equal(find({ finished: true }, [{ ...b, quantity: 0 }]), 1)
 })
+
+test('best before date wins over the age estimate', () => {
+  const on = (best_before) => urgency({ ...b, best_before }, 13, 2027, new Date(2027, 0, 10))
+  assert.equal(on('2027-01-09'), 'past_peak')
+  assert.equal(on('2027-01-10'), 'open_now')
+  assert.equal(on('2027-05-01'), 'open_soon')
+  assert.equal(on('2028-01-01'), 'keep')
+})

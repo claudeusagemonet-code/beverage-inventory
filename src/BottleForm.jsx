@@ -1,22 +1,24 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase, rpc } from './supabase'
 import { TYPES, FOODS } from './lib'
 
-// shrink the photo before upload: faster on mobile data
-async function toBase64(file) {
+// shrink before upload: faster on mobile data, small in the database
+async function toJpeg(file, max = 1200, quality = 0.75) {
   const img = await createImageBitmap(file)
-  const scale = Math.min(1, 1600 / Math.max(img.width, img.height))
+  const scale = Math.min(1, max / Math.max(img.width, img.height))
   const canvas = document.createElement('canvas')
   canvas.width = img.width * scale
   canvas.height = img.height * scale
   canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
-  return canvas.toDataURL('image/jpeg', 0.85).split(',')[1]
+  const data = canvas.toDataURL('image/jpeg', quality).split(',')[1]
+  // very detailed photos can exceed the database limit
+  return data.length > 600000 ? toJpeg(file, max * 0.75, quality) : data
 }
 
 export default function BottleForm({ bottle, cellar, auth, onDone }) {
   const [f, setF] = useState(() => ({
     name: '', producer: '', type: 'wine', style: '', vintage: '', volume_ml: '750',
-    quantity: '1', price: '', currency: 'EUR', comment: '', recommended_for: [],
+    quantity: '1', price: '', best_before: '', currency: 'EUR', comment: '', recommended_for: [],
     ...Object.fromEntries(Object.entries(bottle).map(([k, v]) => [k, v ?? ''])),
     ...(bottle.id && !bottle.currency ? { currency: 'EUR' } : {}),
   }))
@@ -24,6 +26,17 @@ export default function BottleForm({ bottle, cellar, auth, onDone }) {
   const [custom, setCustom] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // undefined = unchanged, null = remove, string = new JPEG
+  const [photo, setPhoto] = useState(undefined)
+  const [stored, setStored] = useState(null)
+  // keeps the id if the photo upload fails, so a retry does not add the bottle twice
+  const savedId = useRef(bottle.id)
+  const shownPhoto = photo === undefined ? stored : photo
+
+  useEffect(() => {
+    if (!bottle.has_photo) return
+    rpc('get_photo', { ...auth, p_bottle: bottle.id }).then(setStored).catch((err) => setError(err.message))
+  }, [bottle.id])
 
   const set = (k) => (e) => setF((old) => ({ ...old, [k]: e.target.value }))
   const picked = f.recommended_for
@@ -36,14 +49,19 @@ export default function BottleForm({ bottle, cellar, auth, onDone }) {
   const foods = [...new Set([...FOODS, ...cellar.bottles.flatMap((b) => b.recommended_for), ...picked])]
   const num = (v) => (v === '' ? null : Number(v))
 
-  async function readLabel(e) {
+  async function pickPhoto(e) {
     const file = e.target.files[0]
     e.target.value = ''
     if (!file) return
+    setError(''); setLines([])
+    try { setPhoto(await toJpeg(file)) } catch { setError('This picture could not be opened.') }
+  }
+
+  async function readLabel() {
     setBusy(true); setError(''); setLines([])
     try {
       const { data, error } = await supabase.functions.invoke('ocr', {
-        body: { id: auth.p_id, password: auth.p_password, image: await toBase64(file) },
+        body: { id: auth.p_id, password: auth.p_password, image: shownPhoto },
       })
       if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || 'Label reading is not available')
       const found = data.text.split('\n').map((l) => l.trim()).filter(Boolean)
@@ -60,12 +78,13 @@ export default function BottleForm({ bottle, cellar, auth, onDone }) {
     setBusy(true); setError('')
     const hasPrice = f.price !== ''
     try {
-      await rpc('save_bottle', { ...auth, p_bottle: {
-        id: bottle.id, name: f.name.trim(), producer: f.producer.trim() || null, type: f.type,
+      savedId.current = await rpc('save_bottle', { ...auth, p_bottle: {
+        id: savedId.current, best_before: f.best_before || null, name: f.name.trim(), producer: f.producer.trim() || null, type: f.type,
         style: f.style.trim() || null, vintage: num(f.vintage), volume_ml: num(f.volume_ml),
         quantity: Number(f.quantity), price: num(f.price), currency: hasPrice ? f.currency : null,
         comment: f.comment.trim() || null, recommended_for: picked,
       } })
+      if (photo !== undefined) await rpc('set_photo', { ...auth, p_bottle: savedId.current, p_data: photo })
       onDone()
     } catch (err) { setError(err.message); setBusy(false) }
   }
@@ -78,7 +97,18 @@ export default function BottleForm({ bottle, cellar, auth, onDone }) {
   return (
     <form onSubmit={save} className="stack">
       <h2>{bottle.id ? 'Edit bottle' : 'Add a bottle'}</h2>
-      <label>Photo of the label (optional)<input type="file" accept="image/*" capture="environment" disabled={busy} onChange={readLabel} /></label>
+      <fieldset>
+        <legend>Photo (optional)</legend>
+        {shownPhoto && <img className="photo" alt="Bottle" src={`data:image/jpeg;base64,${shownPhoto}`} />}
+        <div className="row">
+          <label className="filebutton">Take photo<input type="file" accept="image/*" capture="environment" disabled={busy} onChange={pickPhoto} /></label>
+          <label className="filebutton">From gallery<input type="file" accept="image/*" disabled={busy} onChange={pickPhoto} /></label>
+        </div>
+        {shownPhoto && <div className="row">
+          <button type="button" className="quiet" disabled={busy} onClick={readLabel}>Read the label</button>
+          <button type="button" className="quiet" disabled={busy} onClick={() => { setPhoto(null); setLines([]) }}>Remove photo</button>
+        </div>}
+      </fieldset>
       {lines.map((l, i) => (
         <div key={i} className="ocr">
           <span>{l}</span>
@@ -103,6 +133,7 @@ export default function BottleForm({ bottle, cellar, auth, onDone }) {
         <label>Price<input type="number" min="0" step="0.01" value={f.price} onChange={set('price')} /></label>
         <label>Currency<select value={f.currency} onChange={set('currency')}><option>EUR</option><option>USD</option></select></label>
       </div>
+      <label>Best before<input type="date" value={f.best_before} onChange={set('best_before')} /></label>
       <fieldset>
         <legend>Recommended for</legend>
         <div className="chips">

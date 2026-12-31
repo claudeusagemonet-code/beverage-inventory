@@ -16,7 +16,12 @@ const AGING = [
 // Warmer storage ages drinks faster: factor 1.0 at 13 °C, limited to 0.7–1.6
 export const agingFactor = (temp) => Math.min(1.6, Math.max(0.7, 1 + 0.03 * (temp - 13)))
 
-export function urgency(b, temp, year = new Date().getFullYear()) {
+export function urgency(b, temp, year = new Date().getFullYear(), today = new Date()) {
+  // a printed or chosen date wins over the age estimate
+  if (b.best_before) {
+    const days = (Date.parse(b.best_before) - Date.parse(today.toLocaleDateString('en-CA'))) / 864e5
+    return days < 0 ? 'past_peak' : days <= 30 ? 'open_now' : days <= 180 ? 'open_soon' : 'keep'
+  }
   const style = (b.style || '').trim().toLowerCase()
   const row = AGING.find((r) => r[0] === b.type && r[1] === style) || AGING.find((r) => r[0] === b.type && !r[1])
   if (!row) return 'unknown'

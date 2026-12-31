@@ -15,11 +15,12 @@ Deno.serve(async (req) => {
   if (typeof image !== 'string' || image.length > 4_000_000) return reply({ error: 'Photo missing or too large' }, 400)
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!)
-  const { error } = await db.rpc('open_cellar', { p_id: id, p_password: password })
-  if (error) return reply({ error: 'Wrong password or cellar link' }, 403)
-
   const key = Deno.env.get('GOOGLE_VISION_API_KEY')
   if (!key) return reply({ error: 'Label reading is not set up yet' }, 503)
+  // checks the password and counts against the daily limit
+  const { error } = await db.rpc('use_label_read', { p_id: id, p_password: password })
+  if (error) return reply({ error: error.message }, 403)
+
   const res = await fetch(`https://vision.googleapis.com/v1/images:annotate?key=${key}`, {
     method: 'POST',
     body: JSON.stringify({ requests: [{ image: { content: image }, features: [{ type: 'TEXT_DETECTION' }] }] }),

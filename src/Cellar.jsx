@@ -4,6 +4,17 @@ import { TYPES, FOODS, URGENCY, urgency, priceIn, filterBottles } from './lib'
 import BottleForm from './BottleForm'
 
 const noFilters = { text: '', type: '', year: '', food: '', urgency: '', min: '', max: '', currency: 'EUR', finished: false }
+function Photo({ bottle, auth }) {
+  const [data, setData] = useState(null)
+  const load = (e) => e.target.open && !data && rpc('get_photo', { ...auth, p_bottle: bottle.id }).then(setData).catch(() => {})
+  return (
+    <details onToggle={load}>
+      <summary>Photo</summary>
+      {data ? <img className="photo" alt={bottle.name} src={`data:image/jpeg;base64,${data}`} /> : <p className="note">Loading…</p>}
+    </details>
+  )
+}
+
 const money = (n, currency) => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(n)
 
 export default function Cellar({ id, password, onForget }) {
@@ -98,7 +109,9 @@ export default function Cellar({ id, password, onForget }) {
             <p><span className={`badge ${u}`}>{URGENCY[u]}</span>
               {b.price !== null && ` ${money(b.price, b.currency)} (${money(priceIn(b, other, cellar.usd_per_eur), other)})`}</p>
             {b.recommended_for.length > 0 && <p className="note">With: {b.recommended_for.join(', ')}</p>}
+            {b.best_before && <p className="note">Best before {new Date(`${b.best_before}T00:00`).toLocaleDateString()}</p>}
             {b.comment && <p>{b.comment}</p>}
+            {b.has_photo && <Photo bottle={b} auth={auth} />}
             <div className="actions">
               <button aria-label={`One less ${b.name}`} disabled={b.quantity === 0} onClick={() => run('change_quantity', { p_bottle: b.id, p_delta: -1 })}>−</button>
               <strong>{b.quantity}</strong>
