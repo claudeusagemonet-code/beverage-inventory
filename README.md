@@ -11,7 +11,7 @@ React + Vite on Vercel, Supabase (Postgres) behind it.
 
 ## Label reading (optional)
 Deploy `supabase/functions/ocr` with JWT verification off (it checks the cellar password itself) and set the
-secret `GOOGLE_VISION_API_KEY` (Google Cloud Vision). Limited to 30 reads a day.
+secret `OCRSPACE_API_KEY` (free key from https://ocr.space/ocrapi). Limited to 30 reads a day.
 
 ## On Android
 Open the site in Chrome, menu > Add to Home screen.

@@ -72,8 +72,8 @@ begin
           where b.id = p_bottle and b.cellar_id = p_id);
 end $$;
 
--- Anyone can create a cellar, so the password alone does not protect the Vision bill.
--- 30 reads a day for the whole app stays under 1000 a month.
+-- Anyone can create a cellar, so the password alone does not protect the label-reading key.
+-- Limit: 30 reads a day for the whole app.
 create function public.use_label_read(p_id uuid, p_password text)
 returns void language plpgsql security definer set search_path = '' as $$
 declare used integer;
