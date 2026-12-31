@@ -1,10 +1,19 @@
-# Beverage inventory
+# Cellar
 
-React + Vite front end, Supabase back end (Frankfurt project `beverage-inventory`).
+Inventory of wines and other drinks. No accounts: a cellar is shared with its link and password.
+React + Vite on Vercel, Supabase (Postgres) behind it.
 
-1. Run `supabase/schema.sql` in the Supabase SQL editor (once).
-2. Copy `.env.example` to `.env` and paste the publishable key (Supabase > Project Settings > API Keys).
-3. `npm install` then `npm run dev`.
-4. In Supabase > Authentication > URL Configuration, set the Site URL and add the same address as a redirect URL.
+## Set up
+1. Supabase SQL editor: run `supabase/schema.sql` once.
+2. Copy `.env.example` to `.env` and paste the publishable key (Project Settings > API Keys).
+3. `npm install`, `npm test`, `npm run dev`.
+4. Vercel: set the two `VITE_` variables and deploy.
 
-Deploy: import the GitHub repo in Vercel and add the two `VITE_` variables.
+## Label reading (optional)
+Deploy `supabase/functions/ocr` and set the secret `GOOGLE_VISION_API_KEY` (Google Cloud Vision).
+
+## On Android
+Open the site in Chrome, menu > Add to Home screen.
+
+## Limits
+No password recovery, no offline use, no limit on password attempts.

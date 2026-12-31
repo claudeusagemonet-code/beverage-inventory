@@ -28,3 +28,15 @@ legend { font-size: .9rem; margin-bottom: .4rem; }
 .chip { background: var(--mist); color: var(--ink); font-weight: 500; padding: .45rem .8rem; border-radius: 999px; }
 .chip.on { background: var(--moss); color: #fff; }
 .note { color: #50605b; } .error { color: #a3261f; margin: 0; } .ok { color: var(--moss); margin: 0; font-weight: 600; }
+
+/* list, cards and badges */
+.card { display: block; border: 1px solid #8886; border-radius: 12px; padding: 12px; }
+.card h3, .card p { margin: 0 0 6px; }
+.actions, .ocr { display: flex; align-items: center; gap: 8px; }
+.ocr > span, .ocr > input { flex: 1; }
+.actions button { min-width: 44px; min-height: 44px; }
+.badge { border-radius: 8px; padding: 2px 8px; font-size: .85em; border: 1px solid currentColor; }
+.badge.past_peak { color: #b3261e; } .badge.open_now { color: #b25e00; } .badge.open_soon { color: #8a7000; }
+.check { display: flex; gap: 8px; align-items: center; }
+.check input { width: auto; }
+.danger { color: #b3261e; background: transparent; border: 1px solid currentColor; }

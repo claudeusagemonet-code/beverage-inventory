@@ -1,129 +1,91 @@
 import { useEffect, useState } from 'react'
-import { supabase } from './supabase'
-import AddBottleForm from './AddBottleForm'
+import { rpc, saved, remember } from './supabase'
+import Cellar from './Cellar'
 
-function SignIn() {
-  const [email, setEmail] = useState('')
-  const [state, setState] = useState('idle')
+const idFromHash = () => window.location.hash.match(/^#\/c\/([0-9a-f-]{36})$/i)?.[1] || null
+
+function NewCellar() {
+  const [f, setF] = useState({ name: '', password: '', temp: '13', humidity: '', light: 'dark' })
   const [error, setError] = useState('')
-
-  async function send(e) {
-    e.preventDefault()
-    setState('sending')
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: window.location.origin },
-    })
-    if (error) { setError(error.message); setState('error') } else setState('sent')
-  }
-
-  if (state === 'sent')
-    return <p className="note">Check your inbox for {email}. Open the link on this device to sign in.</p>
-
-  return (
-    <form onSubmit={send} className="stack">
-      <h1>Cellar</h1>
-      <p className="note">Sign in with your email. We send you a link, no password needed.</p>
-      <label>Email
-        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      </label>
-      {state === 'error' && <p className="error">{error}</p>}
-      <button disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Send sign-in link'}</button>
-    </form>
-  )
-}
-
-// Starting rule: warmer storage ages wine faster (factor 1.0 at 13 °C). Review with real data.
-function agingFactor(temp) {
-  const f = 1 + 0.03 * (temp - 13)
-  return Math.round(Math.min(1.6, Math.max(0.7, f)) * 100) / 100
-}
-
-function NewCellar({ onCreated }) {
-  const [name, setName] = useState('')
-  const [temp, setTemp] = useState('13')
-  const [humidity, setHumidity] = useState('')
-  const [light, setLight] = useState('dark')
-  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
 
   async function create(e) {
     e.preventDefault()
-    const t = Number(temp)
-    const { data, error } = await supabase.from('cellars').insert({
-      name: name.trim(),
-      storage_temp_c: t,
-      humidity_pct: humidity === '' ? null : Number(humidity),
-      light,
-      aging_factor: agingFactor(t),
-    }).select().single()
-    if (error) setError(error.message); else onCreated(data)
+    setBusy(true); setError('')
+    try {
+      const id = await rpc('create_cellar', {
+        p_name: f.name, p_password: f.password, p_temp: Number(f.temp),
+        p_humidity: f.humidity === '' ? null : Number(f.humidity), p_light: f.light,
+      })
+      remember(id, f.name.trim(), f.password)
+      window.location.hash = `/c/${id}`
+    } catch (err) { setError(err.message); setBusy(false) }
   }
 
   return (
     <form onSubmit={create} className="stack">
       <h2>New cellar</h2>
-      <label>Name<input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Basement rack" /></label>
-      <label>Temperature (°C)<input type="number" step="0.5" required value={temp} onChange={(e) => setTemp(e.target.value)} /></label>
-      <label>Humidity (%), optional<input type="number" min="0" max="100" value={humidity} onChange={(e) => setHumidity(e.target.value)} /></label>
-      <label>Light
-        <select value={light} onChange={(e) => setLight(e.target.value)}>
-          <option value="dark">Dark</option><option value="dim">Dim</option><option value="bright">Bright</option>
-        </select>
-      </label>
-      {error && <p className="error">{error}</p>}
-      <button>Create cellar</button>
+      <label>Name<input required value={f.name} onChange={set('name')} placeholder="Basement rack" /></label>
+      <label>Password (at least 8 characters)<input required minLength="8" maxLength="72" autoComplete="new-password" type="password" value={f.password} onChange={set('password')} /></label>
+      <div className="row">
+        <label>Temperature (°C)<input type="number" step="0.5" min="-5" max="40" required value={f.temp} onChange={set('temp')} /></label>
+        <label>Humidity (%)<input type="number" min="0" max="100" value={f.humidity} onChange={set('humidity')} /></label>
+        <label>Light
+          <select value={f.light} onChange={set('light')}>
+            <option value="dark">Dark</option><option value="dim">Dim</option><option value="bright">Bright</option>
+          </select>
+        </label>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button disabled={busy}>Create cellar</button>
     </form>
   )
 }
 
-function Home({ session }) {
-  const [cellars, setCellars] = useState(null)
-  const [current, setCurrent] = useState(null)
-  const [creating, setCreating] = useState(false)
+function Join({ id, onJoined }) {
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
 
-  async function load() {
-    const { data } = await supabase.from('cellars').select('*').order('created_at')
-    setCellars(data || [])
-    setCurrent((c) => c || (data && data[0]) || null)
+  async function join(e) {
+    e.preventDefault()
+    setError('')
+    try {
+      const data = await rpc('open_cellar', { p_id: id, p_password: password })
+      remember(id, data.name, password)
+      onJoined()
+    } catch (err) { setError(err.message) }
   }
-  useEffect(() => { load() }, [])
-
-  if (cellars === null) return <p className="note">Loading…</p>
 
   return (
-    <div className="stack">
-      <header>
-        <h1>Cellar</h1>
-        <button className="quiet" onClick={() => supabase.auth.signOut()}>Sign out</button>
-      </header>
-      {cellars.length === 0 || creating ? (
-        <NewCellar onCreated={(c) => { setCreating(false); setCurrent(c); load() }} />
-      ) : (
-        <>
-          <label>Cellar
-            <select value={current?.id} onChange={(e) => setCurrent(cellars.find((c) => c.id === e.target.value))}>
-              {cellars.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </label>
-          <button className="quiet" onClick={() => setCreating(true)}>New cellar</button>
-          {current && <AddBottleForm cellar={current} />}
-        </>
-      )}
-    </div>
+    <form onSubmit={join} className="stack">
+      <h1>Join cellar</h1>
+      <label>Password<input required autoFocus type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button>Open cellar</button>
+      <a href="#/">Back</a>
+    </form>
   )
 }
 
 export default function App() {
-  const [session, setSession] = useState(undefined)
+  const [id, setId] = useState(idFromHash)
+  const [, refresh] = useState(0)
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
-    return () => data.subscription.unsubscribe()
+    const onHash = () => setId(idFromHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
+  const cellars = saved()
+  if (id && cellars[id]) return <main><Cellar key={id} id={id} password={cellars[id].password} onForget={() => refresh((n) => n + 1)} /></main>
+  if (id) return <main><Join id={id} onJoined={() => refresh((n) => n + 1)} /></main>
   return (
-    <main>
-      {session === undefined ? <p className="note">Loading…</p> : session ? <Home session={session} /> : <SignIn />}
+    <main className="stack">
+      <h1>Cellar</h1>
+      {Object.entries(cellars).map(([cid, c]) => <a key={cid} className="card" href={`#/c/${cid}`}>{c.name}</a>)}
+      <p className="note">To join someone’s cellar, open the link they sent you.</p>
+      <NewCellar />
     </main>
   )
 }
