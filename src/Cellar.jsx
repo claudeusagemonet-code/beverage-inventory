@@ -87,7 +87,7 @@ export default function Cellar({ id, password, onForget }) {
           <button className="quiet" onClick={leave}>Remove cellar from this phone</button>
         </div>
       </details>
-      <p className="note">{shown.length} {shown.length === 1 ? 'entry' : 'entries'}, {shown.reduce((n, b) => n + b.quantity, 0)} bottles</p>
+      <p className="note">{shown.length} {shown.length === 1 ? 'entry' : 'entries'}, {shown.reduce((n, b) => n + b.quantity, 0)} in stock</p>
       {shown.map((b) => {
         const u = urgency(b, cellar.storage_temp_c)
         const other = b.currency === 'EUR' ? 'USD' : 'EUR'
